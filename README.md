@@ -7,10 +7,9 @@ The Postgres image of an [Arkitekt](https://arkitekt.live) deployment, published
 - the `cube`, `vector` and `postgis` extensions in each of them;
 - a data directory that stays at `/var/lib/postgresql/data`, whatever the Postgres major.
 
-It currently carries **PostgreSQL 19beta3**. That is a prerelease, on purpose: the stack
-uses PostgreSQL 19's native SQL/PGQ (`CREATE PROPERTY GRAPH` / `GRAPH_TABLE`), which first
-ships in 19. The tag and digest move to the release image together once 19 is final.
-Apache AGE is not included.
+It carries **PostgreSQL 19.0**. 19 GA has no SQL/PGQ (`CREATE PROPERTY GRAPH`); the last
+image with it is `jhnnsrs/daten:1.2.0` (19beta3), which konstruktor runs as a separate graph
+server only for a service that asks for property graphs (kraph). Apache AGE is not included.
 
 ## Usage
 
@@ -42,17 +41,15 @@ directory. Adding a name later creates nothing.
 | Extension | Origin | Used by |
 | --- | --- | --- |
 | `cube` | PostgreSQL contrib (in the official image) | mikro's spatial annotation queries |
-| `vector` | [pgvector](https://github.com/pgvector/pgvector) 0.8.6, from the PGDG apt repository | the services' semantic `search` filters (one embedding per row) |
-| `postgis` | [PostGIS](https://postgis.net) 3.6.4, from the PGDG apt repository | bank's merchant locations (`geography` points, `ST_DWithin` / `ST_Distance`) |
+| `vector` | [pgvector](https://github.com/pgvector/pgvector) 1.0.0, from the PGDG apt repository | the services' semantic `search` filters (one embedding per row) |
+| `postgis` | [PostGIS](https://postgis.net) 3.7.0, from the PGDG apt repository | bank's merchant locations (`geography` points, `ST_DWithin` / `ST_Distance`) |
 
 A cluster created by an earlier image does not have `vector` or `postgis` in its
 databases. There, each service's own migration creates them (`CREATE EXTENSION IF NOT
 EXISTS …`), which works because the services connect as the superuser. With a locked-down
 service user, run it once by hand as the superuser in each database.
 
-Both packages are pinned to builds made against this exact server. A prerelease major
-changes its C ABI between betas, so the pins move together with the base image; the
-`Dockerfile` explains how.
+Both packages are pinned; the pins move together with the base image.
 
 ## The data directory
 
@@ -70,8 +67,9 @@ candidate. Each one publishes `jhnnsrs/daten` for `linux/amd64` and `linux/arm64
 version (`X.Y.Z`, `X.Y`, `X`), plus `latest` from `main` and `next` from `next`. Release
 notes are on [GitHub Releases](https://github.com/arkitektio/daten-server/releases).
 
-The image version is its own and is not the Postgres major: every `1.x` carries PostgreSQL
-19. The image label `io.arkitekt.postgres.major` names the major an image carries.
+The image version is its own and is not the Postgres major: `1.x` carries 19beta3, `2.x`
+19.0. The image label `io.arkitekt.postgres.major` names the major an image carries.
 
-A cluster written by one Postgres major cannot be opened by another. Moving between them is
-a migration, not an upgrade in place: dump on the old image, restore on the new one.
+The image major moves whenever a cluster written by the previous one cannot be opened: a
+new Postgres major, or a prerelease to its release (19beta3 → 19.0). Moving across is a
+migration, not an upgrade in place: dump on the old image, restore on the new one.
